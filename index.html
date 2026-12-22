@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bottle Wrap Sizing</title>
+<style>
+body{margin:5vh auto;max-width:860px;padding:0 5%;font:17px/1.5 system-ui;color:#183537;background:#f7f5ed}
+h1{font-size:clamp(32px,5vw,56px);letter-spacing:-.05em;margin:0}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+input,button{font:inherit;border:1px solid #788;border-radius:8px;height:48px}
+input{padding:4px;width:100%;box-sizing:border-box;display:block;background:white}
+button{background:#163f41;color:white;padding:0 16px;cursor:pointer}
+button:disabled{opacity:.45}
+section{padding:5%;background:white;margin:22px 0;border-radius:18px}
+svg{width:100%;height:310px}
+article{padding:8%;border-radius:12px}
+strong{font-size:36px}
+</style>
+<main>
+<h1>Bottle Wrap Sizing</h1>
+<p>For straight cylinders only. Measure at label height in mm. Use a negative seam for a gap or a positive seam for an overlap.</p>
+<form>
+<label>Diameter<input type="number" step="0.01" max="5000" min="0.01" required value="70"></label>
+<label>Label height<input type="number" step="0.01" max="5000" min="0.01" required value="95"></label>
+<label>Seam ±<input type="number" step="0.01" max="5000" min="-5000" required value="-3"></label>
+<label>Bleed per edge<input type="number" step="0.01" max="5000" min="0" required value="3"></label>
+</form>
+<section>
+<div aria-live="polite"><h2></h2><p id="detail"></p></div>
+<div id="preview"></div>
+</section>
+<button id="save">Download SVG guide</button> <small>Print at 100% scale. Remove guides before production.</small>
+<button id="reset">Reset</button>
+</main>
+<script>
+function rect(x,y,w,h){
+  return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/>'
+}
+function svg(w,h,content){
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'"><g fill="none" stroke="#1668ad" stroke-width=".2">'+content+'</g></svg>'
+}
+function calculate(d,h,seam,b){
+  const circumference=Math.PI*d
+  if(Math.abs(seam)>=circumference) throw Error('Seam must be smaller than circumference.')
+  const w=circumference+seam, W=w+2*b, H=h+2*b
+  const line=seam>0?'<path stroke="#bd4242" stroke-dasharray="2 1" d="M'+(b+circumference)+' '+b+'v'+h+'"/>':''
+  return [w.toFixed(2)+' × '+h+' mm trim',
+    'Circumference '+circumference.toFixed(2)+' mm · Full size '+W.toFixed(2)+' × '+H.toFixed(2)+' mm. Blue: trim. Red dashed: overlap start if present. Test with a paper wrap.',
+    svg(W,H,rect(b,b,w,h)+line)]
+}
+const get=s=>document.querySelector(s)
+const form=get('form')
+const fields=Array.from(form.elements)
+function update(){
+  try{
+    if(!form.checkValidity()) throw Error('Check the input ranges and use at most two decimal places.')
+    const [summary,details,markup]=calculate(...fields.map(f=>f.valueAsNumber))
+    get('h2').textContent=summary
+    get('#detail').textContent=details
+    get('#preview').innerHTML=markup
+    get('#save').disabled=false
+    get('#save').onclick=()=>{
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(new Blob([markup],{type:'image/svg+xml'}))
+      link.download='bottle-wrap-sizing.svg'
+      link.click()
+      setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+    }
+  }catch(error){
+    get('h2').textContent=error.message
+    get('#detail').textContent=''
+    get('#preview').replaceChildren()
+    get('#save').disabled=true
+  }
+}
+
+form.oninput=update
+form.onsubmit=e=>e.preventDefault()
+get('#reset').onclick=()=>{form.reset();update()}
+update()
+</script>
+</html>
